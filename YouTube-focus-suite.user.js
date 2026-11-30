@@ -4,7 +4,7 @@
 // @version      1.0.0
 // @description  Granular playback speed (up to 4x), 300% audio volume boost, 1-click HD frame screenshots, and distraction-free Zen Mode for YouTube.
 // @author       Sulayman Jahangir
-// @match        https://youtube.com*
+// @match        https://www.youtube.com*
 // @grant        GM_addStyle
 // @run-at       document-idle
 // ==/UserScript==
