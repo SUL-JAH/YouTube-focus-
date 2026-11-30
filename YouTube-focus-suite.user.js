@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         YouTube Power Player & Focus Suite
+// @name         YouTube Power Player & Focus Suite (iPad & Desktop)
 // @namespace    https://github.com
-// @version      1.0.0
-// @description  Granular playback speed (up to 4x), 300% audio volume boost, 1-click HD frame screenshots, and distraction-free Zen Mode for YouTube.
+// @version      1.1.0
+// @description  Granular playback speed (up to 4x), 300% volume boost, screenshots, and Zen Mode for YouTube on iPad and Desktop.
 // @author       Sulayman Jahangir
-// @match        https://www.youtube.com*
+// @match        *://*://*
 // @grant        GM_addStyle
 // @run-at       document-idle
 // ==/UserScript==
@@ -18,76 +18,69 @@
     let currentGain = 1.0;
     let zenMode = false;
 
-    GM_addStyle(`
+    const style = document.createElement('style');
+    style.textContent = `
         #sj-yt-bar {
             display: flex;
             align-items: center;
             gap: 8px;
             flex-wrap: wrap;
-            padding: 8px 12px;
-            margin: 10px 0;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.14);
+            padding: 10px 12px;
+            margin: 8px 12px;
+            background: rgba(30, 30, 34, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.16);
             border-radius: 12px;
-            font-family: "YouTube Sans", Roboto, Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
             font-size: 13px;
-            color: var(--yt-spec-text-primary, #fff);
-        }
-        html:not([dark]) #sj-yt-bar {
-            background: rgba(0, 0, 0, 0.05);
-            border-color: rgba(0, 0, 0, 0.12);
-            color: #0f0f0f;
+            color: #ffffff;
+            z-index: 9999;
+            position: relative;
         }
         .sj-yt-btn {
-            background: rgba(128, 128, 128, 0.18);
+            background: rgba(255, 255, 255, 0.14);
             border: none;
-            color: inherit;
-            padding: 5px 10px;
+            color: #ffffff;
+            padding: 7px 11px;
             border-radius: 8px;
             cursor: pointer;
-            font-weight: 500;
+            font-weight: 600;
             font-size: 12px;
-            transition: background 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
         }
-        .sj-yt-btn:hover {
-            background: rgba(128, 128, 128, 0.32);
+        .sj-yt-btn:active {
+            background: rgba(255, 255, 255, 0.3);
         }
         .sj-yt-btn.active {
             background: #ff0033;
             color: #ffffff;
         }
-        .sj-yt-divider {
-            width: 1px;
-            height: 18px;
-            background: rgba(128, 128, 128, 0.3);
-            margin: 0 2px;
-        }
-        /* Zen Mode rules */
+        /* Zen Mode for both Desktop & iPad Mobile */
         body.sj-zen-active #secondary,
         body.sj-zen-active #comments,
+        body.sj-zen-active ytm-item-section-renderer[section-identifier="related-items"],
+        body.sj-zen-active ytm-comment-section-renderer,
         body.sj-zen-active ytd-rich-section-renderer,
-        body.sj-zen-active ytd-reel-shelf-renderer {
+        body.sj-zen-active ytd-reel-shelf-renderer,
+        body.sj-zen-active ytm-reel-shelf-renderer {
             display: none !important;
-        }
-        body.sj-zen-active #primary {
-            max-width: 1100px !important;
-            margin: 0 auto !important;
         }
         #sj-yt-hud {
             position: fixed;
-            top: 80px;
-            right: 24px;
-            background: rgba(15, 15, 15, 0.9);
+            top: 70px;
+            right: 20px;
+            background: rgba(15, 15, 15, 0.92);
             color: #fff;
             padding: 8px 14px;
             border-radius: 8px;
+            font-family: -apple-system, sans-serif;
             font-size: 13px;
             font-weight: 600;
-            z-index: 99999;
+            z-index: 2147483647;
             pointer-events: none;
             border-left: 3px solid #ff0033;
         }
-    `);
+    `;
+    document.head.appendChild(style);
 
     function showHud(text) {
         const old = document.getElementById('sj-yt-hud');
@@ -100,7 +93,7 @@
     }
 
     function getVideo() {
-        return document.querySelector('video.html5-main-video');
+        return document.querySelector('video');
     }
 
     function setSpeed(rate) {
@@ -136,7 +129,7 @@
         gainNode.gain.value = currentGain;
         const label = document.getElementById('sj-vol-val');
         if (label) label.textContent = `${Math.round(currentGain * 100)}%`;
-        showHud(`🔊 Volume Boost: ${Math.round(currentGain * 100)}%`);
+        showHud(`🔊 Boost: ${Math.round(currentGain * 100)}%`);
     }
 
     function takeScreenshot() {
@@ -146,12 +139,10 @@
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
 
         const link = document.createElement('a');
-        const timestamp = Math.floor(video.currentTime);
-        link.download = `youtube-frame-${timestamp}s.png`;
+        link.download = `yt-frame-${Math.floor(video.currentTime)}s.png`;
         link.href = canvas.toDataURL('image/png');
         link.click();
         showHud(`📸 Saved ${canvas.width}x${canvas.height} frame!`);
@@ -169,26 +160,29 @@
         if (!window.location.pathname.startsWith('/watch')) return;
         if (document.getElementById('sj-yt-bar')) return;
 
-        const target = document.querySelector('#above-the-fold #title') || document.querySelector('#below');
+        // Supports both Desktop (#above-the-fold) and iPad/Mobile (ytm-slim-video-metadata-section-renderer)
+        const target =
+            document.querySelector('#above-the-fold #title') ||
+            document.querySelector('ytm-slim-video-metadata-section-renderer') ||
+            document.querySelector('#player-container-id');
+
         if (!target) return;
 
         const bar = document.createElement('div');
         bar.id = 'sj-yt-bar';
         bar.innerHTML = `
-            <span>⚡ Speed: <strong id="sj-speed-val">1x</strong></span>
+            <span>⚡ <strong id="sj-speed-val">1x</strong></span>
             <button class="sj-yt-btn" id="sj-spd-down">-0.25x</button>
             <button class="sj-yt-btn" id="sj-spd-reset">1x</button>
             <button class="sj-yt-btn" id="sj-spd-up">+0.25x</button>
             <button class="sj-yt-btn" id="sj-spd-2x">2x</button>
             <button class="sj-yt-btn" id="sj-spd-3x">3x</button>
-            <div class="sj-yt-divider"></div>
-            <span>🔊 Boost: <strong id="sj-vol-val">100%</strong></span>
+            <span>🔊 <strong id="sj-vol-val">100%</strong></span>
             <button class="sj-yt-btn" id="sj-vol-100">100%</button>
             <button class="sj-yt-btn" id="sj-vol-200">200%</button>
             <button class="sj-yt-btn" id="sj-vol-300">300%</button>
-            <div class="sj-yt-divider"></div>
-            <button class="sj-yt-btn" id="sj-snap-btn">📸 Screenshot</button>
-            <button class="sj-yt-btn ${zenMode ? 'active' : ''}" id="sj-zen-btn">🧘 Zen Mode</button>
+            <button class="sj-yt-btn" id="sj-snap-btn">📸 Snap</button>
+            <button class="sj-yt-btn ${zenMode ? 'active' : ''}" id="sj-zen-btn">🧘 Zen</button>
         `;
 
         target.parentNode.insertBefore(bar, target.nextSibling);
@@ -207,20 +201,5 @@
         document.getElementById('sj-zen-btn').onclick = toggleZenMode;
     }
 
-    // Keyboard shortcuts (ignored when typing in search or comment boxes)
-    document.addEventListener('keydown', (e) => {
-        const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
-
-        if (e.key === '[') setSpeed((getVideo()?.playbackRate || 1) - 0.25);
-        if (e.key === ']') setSpeed((getVideo()?.playbackRate || 1) + 0.25);
-        if (e.key === '\\') setSpeed(1.0);
-        if (e.altKey && e.key.toLowerCase() === 'z') toggleZenMode();
-        if (e.altKey && e.key.toLowerCase() === 's') takeScreenshot();
-    });
-
-    // Handle YouTube's SPA navigation
-    window.addEventListener('yt-navigate-finish', () => setTimeout(injectControlBar, 500));
-    const observer = new MutationObserver(injectControlBar);
-    observer.observe(document.body, { childList: true, subtree: true });
+    setInterval(injectControlBar, 1000);
 })();
